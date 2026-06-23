@@ -48,4 +48,18 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
                               Pageable pageable);
 
     long countByTenantIdAndState(Long tenantId, NotificationState state);
+
+    /** State-count summary honouring the same optional filters as {@link #report}. */
+    @Query("""
+            select n.state, count(n) from Notification n
+            where (:tenantId is null or n.tenantId = :tenantId)
+              and (:channel is null or n.channel = :channel)
+              and (:from is null or n.createdAt >= :from)
+              and (:to is null or n.createdAt <= :to)
+            group by n.state
+            """)
+    List<Object[]> summarizeByState(@Param("tenantId") Long tenantId,
+                                    @Param("channel") Channel channel,
+                                    @Param("from") Instant from,
+                                    @Param("to") Instant to);
 }
