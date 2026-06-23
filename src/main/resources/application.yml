@@ -1,0 +1,85 @@
+spring:
+  application:
+    name: dmg-take-home
+  profiles:
+    active: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: false
+
+# ---- Notification service configuration ----
+notification:
+  dispatch:
+    mode: inprocess            # inprocess | kafka
+    poll-interval-ms: 1000
+    batch-size: 200
+  pools:
+    email:  { core: 4, max: 8, queue-capacity: 1000 }
+    sms:    { core: 4, max: 8, queue-capacity: 1000 }
+    push:   { core: 4, max: 8, queue-capacity: 1000 }
+    in-app: { core: 2, max: 4, queue-capacity: 1000 }
+  retry:
+    base-ms: 2000
+    cap-ms: 300000
+    jitter-ms: 1000
+    max-attempts: 5
+  rate-limit:
+    default-rate-per-sec: 50
+    default-burst: 100
+    rate-limited-requeue-ms: 1000
+  mock:
+    failure-rate: 0.1          # simulated transient failure probability per send
+    permanent-failure-rate: 0.0
+    latency-ms: 10
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:dev-secret-change-me-to-a-long-random-value-please-1234567890}
+    ttl-minutes: 120
+
+# Seeded on startup for demo/testing (see DataSeeder)
+seed:
+  enabled: true
+  platform-admin:
+    username: admin
+    password: admin123
+  demo-tenant:
+    name: acme
+    tenant-admin-username: acme-admin
+    tenant-admin-password: acme123
+
+logging:
+  level:
+    org.learn.dmgtakehome: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:h2:mem:notifdb;DB_CLOSE_DELAY=-1;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/notifdb}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: validate

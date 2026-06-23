@@ -1,0 +1,51 @@
+package org.learn.dmgtakehome.notification;
+
+import org.learn.dmgtakehome.common.Channel;
+import org.learn.dmgtakehome.common.NotificationState;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+public interface NotificationRepository extends JpaRepository<Notification, Long> {
+
+    Optional<Notification> findByTenantIdAndIdempotencyKey(Long tenantId, String idempotencyKey);
+
+    Optional<Notification> findByIdAndTenantId(Long id, Long tenantId);
+
+    List<Notification> findByBatchId(String batchId);
+
+    /** Rows the dispatcher may (re)process: dispatchable state with a due next-attempt time. */
+    @Query("""
+            select n from Notification n
+            where n.state in :states and n.nextAttemptAt <= :now
+            order by n.nextAttemptAt asc
+            """)
+    List<Notification> findReadyForDispatch(@Param("states") List<NotificationState> states,
+                                            @Param("now") Instant now,
+                                            Pageable pageable);
+
+    /** Delivery report query. Null filters are ignored; null tenantId means platform-wide. */
+    @Query("""
+            select n from Notification n
+            where (:tenantId is null or n.tenantId = :tenantId)
+              and (:channel is null or n.channel = :channel)
+              and (:state is null or n.state = :state)
+              and (:from is null or n.createdAt >= :from)
+              and (:to is null or n.createdAt <= :to)
+            order by n.createdAt desc
+            """)
+    Page<Notification> report(@Param("tenantId") Long tenantId,
+                              @Param("channel") Channel channel,
+                              @Param("state") NotificationState state,
+                              @Param("from") Instant from,
+                              @Param("to") Instant to,
+                              Pageable pageable);
+
+    long countByTenantIdAndState(Long tenantId, NotificationState state);
+}
