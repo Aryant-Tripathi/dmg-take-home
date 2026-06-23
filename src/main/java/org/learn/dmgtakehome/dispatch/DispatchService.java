@@ -1,5 +1,6 @@
 package org.learn.dmgtakehome.dispatch;
 
+import org.learn.dmgtakehome.audit.AuditService;
 import org.learn.dmgtakehome.channel.provider.DeliveryResult;
 import org.learn.dmgtakehome.channel.provider.OutgoingMessage;
 import org.learn.dmgtakehome.common.AuditEventType;
@@ -7,54 +8,57 @@ import org.learn.dmgtakehome.common.NotificationState;
 import org.learn.dmgtakehome.notification.Notification;
 import org.learn.dmgtakehome.notification.NotificationRepository;
 import org.learn.dmgtakehome.notification.StateMachine;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Transactional state transitions for the dispatch lifecycle. The slow provider call happens
  * outside these methods (in {@link DeliveryWorker}); these only mutate persistent state.
  *
- * <p>No-duplicate-delivery guarantee: a unit is claimed to SENDING under an optimistic lock,
- * and completion only proceeds when the row is still SENDING — so an already SENT unit can
- * never be delivered twice, even if a duplicate work item is processed.
+ * <p>No-duplicate-delivery guarantee: a unit is claimed to SENDING via a single conditional
+ * UPDATE (so only one claimer can win), and completion only proceeds when the row is still
+ * SENDING — so an already SENT unit can never be delivered twice, even if a duplicate work
+ * item is processed.
  */
 @Service
 public class DispatchService {
 
     private final NotificationRepository repository;
     private final StateMachine stateMachine;
+    private final AuditService auditService;
     private final BackoffPolicy backoffPolicy;
     private final long rateLimitedRequeueMs;
 
     public DispatchService(NotificationRepository repository,
                            StateMachine stateMachine,
+                           AuditService auditService,
                            BackoffPolicy backoffPolicy,
                            DispatchProperties properties) {
         this.repository = repository;
         this.stateMachine = stateMachine;
+        this.auditService = auditService;
         this.backoffPolicy = backoffPolicy;
         this.rateLimitedRequeueMs = properties.getRateLimit().getRateLimitedRequeueMs();
     }
 
+    private static final List<NotificationState> DISPATCHABLE = List.of(
+            NotificationState.QUEUED, NotificationState.SCHEDULED,
+            NotificationState.RATE_LIMITED, NotificationState.FAILED_TRANSIENT);
+
     /** Claims a ready row to SENDING and returns the message to deliver, or null if not claimable. */
     @Transactional
     public OutgoingMessage claim(Long id) {
-        Notification n = repository.findById(id).orElse(null);
-        if (n == null || !n.getState().isDispatchable()) {
-            return null;
+        int claimed = repository.claimToSending(id, NotificationState.SENDING, DISPATCHABLE, Instant.now());
+        if (claimed == 0) {
+            return null; // already taken or no longer dispatchable
         }
-        try {
-            n.setAttemptCount(n.getAttemptCount() + 1);
-            stateMachine.transition(n, NotificationState.SENDING, AuditEventType.ATTEMPT,
-                    "dispatch attempt " + n.getAttemptCount());
-            repository.saveAndFlush(n);
-        } catch (ObjectOptimisticLockingFailureException ex) {
-            return null; // another worker claimed it first
-        }
+        Notification n = repository.findById(id).orElseThrow();
+        auditService.record(n, null, NotificationState.SENDING, AuditEventType.ATTEMPT,
+                "dispatch attempt " + n.getAttemptCount());
         return new OutgoingMessage(n.getId(), n.getTenantId(), n.getChannel(),
                 n.getRecipient(), n.getRenderedSubject(), n.getRenderedBody());
     }

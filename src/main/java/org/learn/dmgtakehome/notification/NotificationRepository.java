@@ -5,6 +5,7 @@ import org.learn.dmgtakehome.common.NotificationState;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -48,6 +49,23 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
                               Pageable pageable);
 
     long countByTenantIdAndState(Long tenantId, NotificationState state);
+
+    /**
+     * Atomically claims a ready row to SENDING. Returns 1 if this caller won the claim, 0 if the
+     * row was already taken or is no longer dispatchable. This single conditional UPDATE is the
+     * no-duplicate-delivery guard — concurrent claimers cannot both succeed.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Notification n
+            set n.state = :sending, n.attemptCount = n.attemptCount + 1,
+                n.version = n.version + 1, n.updatedAt = :now
+            where n.id = :id and n.state in :states
+            """)
+    int claimToSending(@Param("id") Long id,
+                       @Param("sending") NotificationState sending,
+                       @Param("states") List<NotificationState> states,
+                       @Param("now") Instant now);
 
     /** State-count summary honouring the same optional filters as {@link #report}. */
     @Query("""
