@@ -3,7 +3,7 @@ package org.learn.dmgtakehome.notification;
 import org.learn.dmgtakehome.audit.AuditService;
 import org.learn.dmgtakehome.channel.ChannelConfigService;
 import org.learn.dmgtakehome.common.AuditEventType;
-import org.learn.dmgtakehome.common.JsonUtil;
+import org.learn.dmgtakehome.util.JsonUtil;
 import org.learn.dmgtakehome.common.NotificationState;
 import org.learn.dmgtakehome.common.error.ApiException;
 import org.learn.dmgtakehome.notification.dto.NotificationDtos.AuditView;

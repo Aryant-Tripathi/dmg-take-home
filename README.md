@@ -226,7 +226,8 @@ src/main/java/org/learn/dmgtakehome/
 ├── ratelimit/    token bucket + rate policy
 ├── audit/        append-only audit trail
 ├── report/       delivery reports
-├── common/       enums, base entity, errors, JSON util
+├── common/       enums, base entity, errors
+├── util/         JsonUtil (@UtilityClass)
 └── config/       data seeder, dispatch config
 ```
 

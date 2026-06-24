@@ -50,7 +50,7 @@ core**. Request intake is synchronous (validate + render + persist + enqueue); d
 
 - Base package `org.learn.dmgtakehome`; keep new code under it for component scanning.
 - **Spring Boot 4 specifics** (differ from Boot 3): starters are renamed (`spring-boot-starter-webmvc`,
-  `spring-boot-starter-jackson`); Jackson 3 lives under `tools.jackson.*` (see `common/JsonUtil`);
+  `spring-boot-starter-jackson`); Jackson 3 lives under `tools.jackson.*` (see `util/JsonUtil`, a Lombok `@UtilityClass`);
   `@AutoConfigureMockMvc` is in `org.springframework.boot.webmvc.test.autoconfigure`.
 - Schema is Hibernate `ddl-auto` (no Flyway). RBAC via JWT + `@PreAuthorize`; tenant scoping through
   `CurrentUser`/`AuthPrincipal` from the token.
