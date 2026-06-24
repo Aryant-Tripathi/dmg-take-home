@@ -10,6 +10,7 @@ external infrastructure required to evaluate.
 
 > Design documents (read in this order): [`docs/01-PLAN.md`](docs/01-PLAN.md) →
 > [`docs/02-HLD.md`](docs/02-HLD.md) → [`docs/03-LLD.md`](docs/03-LLD.md).
+> Step-by-step runtime scenarios: [`docs/04-FLOWS.md`](docs/04-FLOWS.md).
 
 ---
 
